@@ -10,7 +10,7 @@ Oronix 官方外部 Nix Flake 与静态元数据目录仓库，提供零编译�
 
 - **Zero C compilation on mobile / 移动端零 C 编译**: Heavy upstream packages come straight from `cache.nixos.org`; Turnip and PanVK-kbase derivations wrap prebuilt ARM64 glibc releases with `stdenvNoCC + autoPatchelfHook + unzip` (`patchelf` normalizes `libSPIRV-Tools-shared.so` for PanVK).
 - **Single source of truth / 单一事实来源**:
-  - `drivers/drivers.json` — Daily-updated static GPU driver catalog (`schemaVersion: 1`, backward-compatible top-level Turnip catalog from `The412Banner/Banners-Turnip` plus `families.panvk` from `zenithblue-oss/panvk-kbase-android`, SHA-256 digests, variant fallback orders, and multi-vendor `deviceRules` including `unsupportedRules` & `familyRules`). `pkgs/turnip/default.nix` and `pkgs/panvk/default.nix` read this file directly.
+  - `drivers/drivers.json` — Legacy static GPU driver catalog (`schemaVersion: 1`, frozen for Oronix `<= v0.5.9` compatibility; active GPU driver sourcing, Mesa hotfix builds, and ECDSA-signed Catalog v2 moved to [`Era-Nova/oronix-gpu`](https://github.com/Era-Nova/oronix-gpu) for Oronix `>= v0.5.10`). `pkgs/turnip/default.nix` and `pkgs/panvk/default.nix` read this file directly.
   - `templates/index.json` — Static catalog of official Oronix instance presets with bilingual (`en` / `zh-CN`) metadata, `baseProfile` (`desktop` | `cli`), portable instance settings, and thin CLI launchers.
   - `compat/app-recipes.json` — Externalized app compatibility recipe mappings (`firefox`, `electron`, `vscode`, `zed`, `x11`, `wine`), `paseoApps`, and schema-validated `appEnvDefaults`.
   - `store/index.json` & `store/featured.json` — Prebuilt lightweight flake package index (`NixStoreLogic.trimPackagesJson` compatible) and curated bilingual store showcase catalog.
@@ -141,7 +141,7 @@ Upstream packages inside presets (`blender`, `krita`, `vscodium`, `llama-cpp-vul
 
 ## Updating Drivers, Syncing Upstream Tools & Verifying / 驱动更新、上游工具同步与本地验证
 
-- **GPU driver catalog (`.github/workflows/update-drivers.yml`)**: refreshes `drivers/drivers.json` daily at `04:00 UTC` and commits only when upstream releases actually change (chaining `ci-cachix.yml` on change).
+- **Legacy GPU driver catalog (`.github/workflows/update-drivers.yml`)**: manual `workflow_dispatch` only for legacy Oronix `<= v0.5.9` compatibility (active GPU driver ingestion, Mesa PanVK/Turnip builds, and upstream build-recipe monitoring moved to [`Era-Nova/oronix-gpu`](https://github.com/Era-Nova/oronix-gpu)).
 - **Upstream C-tool drift guard (`.github/workflows/sync-upstream-tools.yml`)**: compares vendored `pkgs/usb-tools/src/` (`Era-Nova/oronix-usbbridge/cli/`) and `pkgs/wm-niri/` (`Era-Nova/oronix/wm/oronix-wm-niri/`) against the latest stable upstream release daily at `05:00 UTC`; when changed, runs all unit/catalog/`nix flake check` gates and opens/updates a rolling PR on `chore/sync-upstream-tools` (never pushing directly to `master`).
 
 ```bash
