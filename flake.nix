@@ -72,6 +72,10 @@
       legacyPackages = forAllSystems (
         system: pkgs: {
           bases = import ./lib/bases.nix { inherit pkgs lib; };
+          core = pkgs.buildEnv {
+            name = "oronix-core";
+            paths = (import ./lib/common.nix { inherit lib; }).mkCorePackages pkgs;
+          };
         }
       );
 
@@ -174,6 +178,26 @@
                   sh -n "$bin"
                 done
               ''}
+              touch "$out"
+            '';
+          core-check =
+            let
+              core = self.legacyPackages.${system}.core;
+              bases = self.legacyPackages.${system}.bases;
+            in
+            pkgs.runCommand "oronix-core-check" { } ''
+              set -euo pipefail
+              for tool in nix nix-store bash env timeout readlink mkdir ln sed grep git ssh brotli ldd; do
+                test -x "${core}/bin/$tool" || { echo "core lacks bin/$tool" >&2; exit 1; }
+              done
+              test -r "${core}/etc/ssl/certs/ca-bundle.crt"
+              # Bases reuse the core store paths, so installing a base after core adds nothing twice.
+              for rt in "${bases.cli.runtime}" "${bases.desktop.runtime}"; do
+                for tool in nix bash git; do
+                  [ "$(readlink -f "${core}/bin/$tool")" = "$(readlink -f "$rt/bin/$tool")" ] \
+                    || { echo "$rt/bin/$tool differs from core" >&2; exit 1; }
+                done
+              done
               touch "$out"
             '';
           bases-check =
