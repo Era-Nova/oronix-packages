@@ -353,6 +353,29 @@ let
       ];
     };
 
+  # The core environment Oronix installs before any base: what the guest scripts
+  # and the app's guest commands rely on. Bases include it so both share store paths.
+  mkCorePackages =
+    pkgs:
+    with pkgs;
+    [
+      nix
+      bashInteractive
+      coreutils
+      findutils
+      gnugrep
+      gnused
+      gawk
+      gzip
+      which
+      less
+      gitMinimal
+      openssh
+      brotli
+      cacert
+      glibc.bin
+    ];
+
   mkCliRuntimePackages =
     {
       pkgs,
@@ -364,17 +387,15 @@ let
         extraLibs = extraNixLdLibs;
       };
     in
-    with pkgs;
-    [
-      bashInteractive
-      glibc.bin
+    mkCorePackages pkgs
+    ++ (with pkgs; [
       glibcLocales
       tzdata.out
       unzip
       patchelf
       nix-ld
       nix-ld-libraries
-    ];
+    ]);
 
   mkDesktopRuntimePackages =
     {
@@ -398,9 +419,8 @@ let
       };
       alsa-pulse-plugin = mkAlsaPulsePlugin pkgs;
     in
-    with pkgs;
-    [
-      bashInteractive
+    mkCorePackages pkgs
+    ++ (with pkgs; [
       dbus
       xwayland
       xwayland-satellite
@@ -409,7 +429,6 @@ let
       carlito
       caladea
       liberation_ttf
-      glibc.bin
       glibcLocales
       tzdata.out
       unzip
@@ -421,7 +440,7 @@ let
       alsa-pulse-plugin
       nix-ld
       nix-ld-libraries
-    ];
+    ]);
 in
 {
   inherit
@@ -438,6 +457,7 @@ in
     mkNixLdLibraries
     mkAlsaPulsePlugin
     mkOpenglDriver
+    mkCorePackages
     mkCliRuntimePackages
     mkDesktopRuntimePackages
     ;

@@ -43,12 +43,13 @@ Oronix 官方外部 Nix Flake 与静态元数据目录仓库，提供托管运�
 
 ### Managed Base Profiles (`legacyPackages.<system>.bases`) / 基础运行时配置
 
-Exported under `legacyPackages.<system>.bases` (keeping `store/index.json` focused on user-installable packages while supporting `nix build github:Era-Nova/oronix-packages#bases.<profile>.<output>`):
+Exported under `legacyPackages.<system>.{core,bases}` (keeping `store/index.json` focused on user-installable packages while supporting `nix build github:Era-Nova/oronix-packages#bases.<profile>.<output>`):
 
 | Attribute | Outputs / 导出内容 | Description / 说明 |
 | --- | --- | --- |
 | `bases.desktop` | `runtime` (`oronix-runtime-desktop`), `config` (`oronix-config-desktop`), `fonts-conf` (`oronix-fonts.conf`), `opengl-driver` (`oronix-opengl-driver`) | Full GUI runtime (Xwayland, DBus, fontconfig, Office Latin fonts, GTK schemas/icons, ALSA Pulse, `unzip`, `patchelf`, `nix-ld` + Option A WSI shared libraries) and `profile.d` scripts including desktop defaults, XDG init, and `/etc/oronix/instance-env.sh` + `~/.config/oronix/profile.sh` drop-ins |
-| `bases.cli` | `runtime` (`oronix-runtime-cli`), `config` (`oronix-config-cli`) | Lightweight headless CLI runtime (`bashInteractive`, glibc locales, tzdata, `unzip`, `patchelf`, `nix-ld`) and `profile.d` scripts without Xwayland, fonts, desktop env defaults, or OpenGL driver overhead |
+| `core` | `oronix-core` | Core environment installed before any base by the [`oronix-seed`](https://github.com/Era-Nova/oronix-seed) static Nix: `nix`, `bash`, coreutils, grep/sed/awk/findutils, `gzip`, `git`, `openssh`, `brotli`, CA bundle, `glibc.bin`. Both bases include it, so their store paths are shared |
+| `bases.cli` | `runtime` (`oronix-runtime-cli`), `config` (`oronix-config-cli`) | Lightweight headless CLI runtime (core + glibc locales, tzdata, `unzip`, `patchelf`, `nix-ld`) and `profile.d` scripts without Xwayland, fonts, desktop env defaults, or OpenGL driver overhead |
 
 ### ARM64 only (`aarch64-linux`)
 
