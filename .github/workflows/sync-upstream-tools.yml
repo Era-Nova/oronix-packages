@@ -80,7 +80,7 @@ jobs:
           from pathlib import Path
 
           BRANCH = "chore/sync-upstream-tools"
-          ALLOWED_PATHS = ["pkgs/usb-tools", "pkgs/wm-niri", "store/index.json"]
+          ALLOWED_PATHS = ["pkgs/wm-niri", "store/index.json"]
 
           report = json.loads(Path("/tmp/sync-report.json").read_text(encoding="utf-8"))
           if report.get("changed") is not True:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync vendored upstream C tools (usb-tools, wm-niri) into oronix-packages.
+"""Sync vendored upstream C tools (wm-niri) into oronix-packages.
 
 Pure Python 3 standard library implementation (zero third-party dependencies).
 Supports GitHub Releases mode and deterministic offline local-directory mode.
@@ -51,24 +51,6 @@ class TargetSpec:
 
 
 TARGETS: tuple[TargetSpec, ...] = (
-    TargetSpec(
-        name="usb-tools",
-        repo="Era-Nova/oronix-usbbridge",
-        upstream_subdir="cli",
-        dest_rel_dir="pkgs/usb-tools/src",
-        default_nix_rel="pkgs/usb-tools/default.nix",
-        files=(
-            "Makefile",
-            "jx_vusb_proto.h",
-            "oronix-usb.c",
-            "oronix-usb-serial.c",
-            "oronix-usb-flash.c",
-            "test_oronix_usb.c",
-            "test_oronix_usb_serial.c",
-            "test_oronix_usb_flash.c",
-        ),
-        update_nix_on_version_only=True,
-    ),
     TargetSpec(
         name="wm-niri",
         repo="Era-Nova/oronix",
@@ -602,8 +584,6 @@ def sync_target(
 def sync_upstream_tools(
     *,
     repo_root: Path = REPO_ROOT,
-    usbbridge_dir: Path | None = None,
-    usbbridge_tag: str | None = None,
     oronix_dir: Path | None = None,
     oronix_tag: str | None = None,
     check_only: bool = False,
@@ -612,12 +592,10 @@ def sync_upstream_tools(
     fetch_bytes: BytesFetcher | None = None,
 ) -> dict[str, Any]:
     """Run upstream C-tool sync for all configured targets."""
-    if usbbridge_dir is not None and not usbbridge_tag:
-        raise ValueError("--usbbridge-tag is required when --usbbridge-dir is specified")
     if oronix_dir is not None and not oronix_tag:
         raise ValueError("--oronix-tag is required when --oronix-dir is specified")
 
-    needs_http = (usbbridge_dir is None) or (oronix_dir is None)
+    needs_http = oronix_dir is None
     if needs_http and (fetch_json is None or fetch_bytes is None):
         http_json, http_bytes = make_http_fetchers(token=github_token)
         if fetch_json is None:
@@ -626,7 +604,6 @@ def sync_upstream_tools(
             fetch_bytes = http_bytes
 
     local_cfg: dict[str, tuple[Path | None, str | None]] = {
-        "usb-tools": (usbbridge_dir, usbbridge_tag),
         "wm-niri": (oronix_dir, oronix_tag),
     }
 
@@ -663,25 +640,13 @@ def sync_upstream_tools(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Sync vendored upstream C tools (usb-tools, wm-niri) from GitHub releases or local checkouts."
+        description="Sync vendored upstream C tools (wm-niri) from GitHub releases or local checkouts."
     )
     parser.add_argument(
         "--repo-root",
         type=Path,
         default=REPO_ROOT,
         help=f"Path to oronix-packages repository root (default: {REPO_ROOT})",
-    )
-    parser.add_argument(
-        "--usbbridge-dir",
-        type=Path,
-        default=None,
-        help="Local Era-Nova/oronix-usbbridge checkout directory (offline mode for usb-tools)",
-    )
-    parser.add_argument(
-        "--usbbridge-tag",
-        type=str,
-        default=None,
-        help="Explicit upstream tag (vX.Y.Z) for usb-tools (required with --usbbridge-dir)",
     )
     parser.add_argument(
         "--oronix-dir",
@@ -722,8 +687,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = sync_upstream_tools(
             repo_root=args.repo_root,
-            usbbridge_dir=args.usbbridge_dir,
-            usbbridge_tag=args.usbbridge_tag,
             oronix_dir=args.oronix_dir,
             oronix_tag=args.oronix_tag,
             check_only=args.check,

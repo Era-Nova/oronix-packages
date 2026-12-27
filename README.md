@@ -2,20 +2,23 @@
 
 Official external Nix Flake and static metadata catalog for **[Oronix](https://github.com/Era-Nova/oronix)** (rootless Linux GUI runtime on Android).
 
-Oronix 官方外部 Nix Flake 与静态元数据目录仓库，提供零编译移动端软件包、预构建 Turnip（高通 Adreno）/ PanVK-kbase（Mali）Vulkan 驱动与官方实例预设。
+Oronix 官方外部 Nix Flake 与静态元数据目录仓库，提供托管运行底座、零编译移动端软件包与官方实例预设。
 
 ---
 
 ## Architecture / 仓库结构
 
-- **Zero C compilation on mobile / 移动端零 C 编译**: Heavy upstream packages come straight from `cache.nixos.org`; Turnip and PanVK-kbase derivations wrap prebuilt ARM64 glibc releases with `stdenvNoCC + autoPatchelfHook + unzip` (`patchelf` normalizes `libSPIRV-Tools-shared.so` for PanVK).
+- **Zero C compilation on mobile / 移动端零 C 编译**: Heavy upstream packages come straight from `cache.nixos.org`; lightweight Oronix derivations are built on `aarch64-linux` CI and published to `honkai.cachix.org`.
 - **Single source of truth / 单一事实来源**:
-  - `drivers/drivers.json` — Legacy static GPU driver catalog (`schemaVersion: 1`, frozen for Oronix `<= v0.5.9` compatibility; active GPU driver sourcing, Mesa hotfix builds, and ECDSA-signed Catalog v2 moved to [`Era-Nova/oronix-gpu`](https://github.com/Era-Nova/oronix-gpu) for Oronix `>= v0.5.10`). `pkgs/turnip/default.nix` and `pkgs/panvk/default.nix` read this file directly.
   - `templates/index.json` — Static catalog of official Oronix instance presets with bilingual (`en` / `zh-CN`) metadata, `baseProfile` (`desktop` | `cli`), portable instance settings, and thin CLI launchers.
   - `compat/app-recipes.json` — Externalized app compatibility recipe mappings (`firefox`, `electron`, `vscode`, `zed`, `x11`, `wine`), `paseoApps`, and schema-validated `appEnvDefaults`.
   - `store/index.json` & `store/featured.json` — Prebuilt lightweight flake package index (`NixStoreLogic.trimPackagesJson` compatible) and curated bilingual store showcase catalog.
+  - `catalog/updates-v1.json` — Legacy update manifest (`base.rev` + historical `<= v0.5.9` companion fallback; modern `>= v0.5.10` APK self-publishing uses per-repo `release-meta/release-manifest.json`).
   - `pkgs/` — Modular Nix derivations exported via `packages`, `overlays.default`, and `checks`.
-  - `lib/` — Shared base profile builders exported via `legacyPackages.<system>.bases.{desktop,cli}` plus the declarative per-instance builder `lib.mkInstance`.
+  - `lib/` — Shared managed base profile builders exported via `legacyPackages.<system>.bases.{desktop,cli}`.
+- **Companion repositories / 相关独立仓库**:
+  - **GPU drivers / GPU 驱动**: Prebuilt Adreno Turnip & Mali PanVK-kbase Spec v1 packs and ECDSA P-256 signed Catalog v2 live in [`Era-Nova/oronix-gpu`](https://github.com/Era-Nova/oronix-gpu) (mounted read-only at `/run/oronix/gpu:ro` with zero Nix builds).
+  - **USB OTG & tools / USB 透传与工具集**: The static `aarch64-linux-musl` `oronix-usb-tools` CLI suite (`oronix-usb`, `oronix-usb-serial`, `oronix-usb-flash`) is embedded directly in the [`Era-Nova/oronix-usbbridge`](https://github.com/Era-Nova/oronix-usbbridge) companion APK and auto-mounted read-only at `/run/oronix/usb-tools:ro`.
 
 ## Exported Packages / 导出包列表
 
@@ -28,11 +31,10 @@ Oronix 官方外部 Nix Flake 与静态元数据目录仓库，提供零编译�
 | `gpu-tools` | `oronix-gpu-info` Vulkan & Wayland EGL inspection script + `oronix-gpu-smoke` 7-step GPU smoke check (`--report`) |
 | `ai-tools` | `oronix-ai-devices` & `oronix-llama-webui` local Vulkan AI helper scripts |
 | `wm-niri` | `oronix-wm-niri` minimal Niri-inspired horizontal scrolling external desktop WM (`oronix-wm-v1`, `X-Oronix-Desktop-WM=true`) |
-| `usb-tools` | `oronix-usb-tools` zero-dependency C11 USB CLI suite for Oronix UsbBridge (`oronix-usb`, `oronix-usb-serial`, `oronix-usb-flash`) |
 | `preset-starter` | `kitty`, `fastfetch`, `htop`, `pdfarranger`, `gnome-text-editor`, `zenity`, `vulkan-tools`, `doctor`, `wm-niri` |
 | `preset-niri` | Minimal horizontal scrolling desktop workbench (`wm-niri`, `foot`, `zenity`, `wl-clipboard`) |
 | `preset-kde` | Dolphin, `kdialog`, `kde-cli-tools`, `shared-mime-info`, `kio-extras`, `breeze-icons` |
-| `preset-gpu-benchmark` | `vkmark`, `glmark2`, `mesa-demos`, `vulkan-tools`, `gpu-tools` |
+| `preset-gpu-benchmark` | `vkmark`, `glmark2`, `mesa-demos`, `vulkan-tools`, `gpu-tools`, `doctor` |
 | `preset-creative` | `blender`, `krita`, `breeze-icons` |
 | `preset-dev` | `vscodium`, `zed-editor`, `git`, `ripgrep`, `fd`, `foot`, `zenity` |
 | `preset-vulkan-ai` | `llama-cpp-vulkan`, `vulkan-tools`, `curl`, `ai-tools` |
@@ -45,8 +47,8 @@ Exported under `legacyPackages.<system>.bases` (keeping `store/index.json` focus
 
 | Attribute | Outputs / 导出内容 | Description / 说明 |
 | --- | --- | --- |
-| `bases.desktop` | `runtime` (`oronix-runtime-desktop`), `config` (`oronix-config-desktop`), `fonts-conf` (`oronix-fonts.conf`), `opengl-driver` (`oronix-opengl-driver`) | Full GUI runtime (Xwayland, DBus, fontconfig, Office Latin fonts, GTK schemas/icons, ALSA Pulse, nix-ld) and `profile.d` scripts including desktop defaults, XDG init, and `/etc/oronix/instance-env.sh` + `~/.config/oronix/profile.sh` drop-ins |
-| `bases.cli` | `runtime` (`oronix-runtime-cli`), `config` (`oronix-config-cli`) | Lightweight headless CLI runtime (`bashInteractive`, glibc locales, tzdata, `nix-ld`) and `profile.d` scripts without Xwayland, fonts, desktop env defaults, or OpenGL driver overhead |
+| `bases.desktop` | `runtime` (`oronix-runtime-desktop`), `config` (`oronix-config-desktop`), `fonts-conf` (`oronix-fonts.conf`), `opengl-driver` (`oronix-opengl-driver`) | Full GUI runtime (Xwayland, DBus, fontconfig, Office Latin fonts, GTK schemas/icons, ALSA Pulse, `unzip`, `patchelf`, `nix-ld` + Option A WSI shared libraries) and `profile.d` scripts including desktop defaults, XDG init, and `/etc/oronix/instance-env.sh` + `~/.config/oronix/profile.sh` drop-ins |
+| `bases.cli` | `runtime` (`oronix-runtime-cli`), `config` (`oronix-config-cli`) | Lightweight headless CLI runtime (`bashInteractive`, glibc locales, tzdata, `unzip`, `patchelf`, `nix-ld`) and `profile.d` scripts without Xwayland, fonts, desktop env defaults, or OpenGL driver overhead |
 
 ### ARM64 only (`aarch64-linux`)
 
@@ -56,10 +58,6 @@ Exported under `legacyPackages.<system>.bases` (keeping `store/index.json` focus
 | `preset-box64-wine` | `box64-wine` + `dejavu_fonts` |
 | `steam-arm64` | Experimental native ARM64 Steam & SteamCMD runtime bootstrapper (`oronix-steam-arm64`, `oronix-steamcmd-arm64`, `oronix-gpu-run`; downloads official Valve ARM64 binaries on first run) |
 | `preset-steam-arm64` | `steam-arm64` + `dejavu_fonts` |
-| `turnip-<slug>` | Prebuilt glibc KGSL Turnip Vulkan ICD for each variant in `drivers/drivers.json` (`standard`, `a8xx`, `banners-aio`, `8g2-oneui`, `710-720-test`) |
-| `opengl-driver-turnip-<slug>` | Ready-to-mount `/run/opengl-driver` `buildEnv` (`hiPrio turnip-<slug>` + `lowPrio mesa`) |
-| `panvk-<slug>` | Prebuilt glibc PanVK-kbase Vulkan ICD for Mali v6–v14 (`universal`, `/dev/mali0`, `libSPIRV-Tools-shared.so` patched) |
-| `opengl-driver-panvk-<slug>` | Ready-to-mount `/run/opengl-driver` `buildEnv` (`hiPrio panvk-<slug>` + `lowPrio mesa`) |
 
 ## Native ARM64 Steam Usage / 原生 ARM64 Steam 使用说明
 
@@ -118,19 +116,9 @@ oronix-steam-arm64 stop
 - Requires a **4 KiB page** ARM64 kernel with **ARMv8.1 LSE (`atomics`)** and an Oronix build whose `janux` runtime provides passive `set_robust_list`/`get_robust_list` fallback for Android Zygote seccomp.
 - Steam hardcodes `/usr/bin/lsof` before `PATH`; `oronix-steam-arm64` automatically replaces Oronix's Stage-0 BusyBox `/usr/bin/lsof` symlink with real `lsof` on setup/launch (check with `oronix-steam-arm64 doctor`).
 
-## USB Tools (`usb-tools`) & UsbBridge Companion / USB 工具集与伴生插件
-
-`usb-tools` (`pname = "oronix-usb-tools"`) packages the three zero-dependency C11 Linux binaries vendored from [`Era-Nova/oronix-usbbridge/cli/`](https://github.com/Era-Nova/oronix-usbbridge):
-
-- `oronix-usb` — `termux-usb`-compatible control CLI (`-l`, `-r`, `-e`, `--status`) over Oronix UsbServer (`jx_vusb_proto.h`).
-- `oronix-usb-serial` — userspace USB-to-Serial bridge (`--rfc2217` / `--pty`) for CDC-ACM, CH340/CH341/CH9102/CH343, CP210x, FTDI, and PL2303 adapters.
-- `oronix-usb-flash` — USB Mass Storage SCSI/BOT inspector, reader, and raw image flasher (`--info`, `--read`, `--write --yes-overwrite-device --verify`).
-
-`catalog/updates-v1.json` ships the initial `"usbbridge"` `v1.0.0` entry for legacy fallback (`Oronix <= v0.5.9` / `v0.5.10-rc2`). Starting with `Oronix >= v0.5.10`, official stable APK releases from `Era-Nova/{oronix,oronix-keyboard,oronix-usbbridge}` self-publish single-hop `release-meta/release-manifest.json` directly from each repository without manual edits to `catalog/updates-v1.json`.
-
 ## Binary Cache / 二进制缓存
 
-Lightweight Oronix derivations (`fonts-conf`, `doctor`, `gpu-tools`, `ai-tools`, `wm-niri`, `usb-tools`, `box64-wine`, `steam-arm64`, `turnip-*`, `panvk-*`, `opengl-driver-panvk-*`) are built on `aarch64-linux` CI (with `readelf -d` + `ldd -r` + `ctypes.CDLL(..., os.RTLD_NOW)` dynamic-linking verification for PanVK) and published to **`honkai.cachix.org`**:
+Lightweight Oronix derivations (`fonts-conf`, `doctor`, `gpu-tools`, `ai-tools`, `wm-niri`, `box64-wine`, `steam-arm64`) are built on `aarch64-linux` CI and published to **`honkai.cachix.org`**:
 
 ```ini
 extra-substituters = https://honkai.cachix.org
@@ -139,17 +127,12 @@ extra-trusted-public-keys = honkai.cachix.org-1:pl519y6s+PfkAR9Iqwsy5o5e+wjE2AZZ
 
 Upstream packages inside presets (`blender`, `krita`, `vscodium`, `llama-cpp-vulkan`, etc.) are served directly from `https://cache.nixos.org`.
 
-## Updating Drivers, Syncing Upstream Tools & Verifying / 驱动更新、上游工具同步与本地验证
+## Syncing Upstream Tools & Verifying / 上游工具同步与本地验证
 
-- **Legacy GPU driver catalog (`.github/workflows/update-drivers.yml`)**: manual `workflow_dispatch` only for legacy Oronix `<= v0.5.9` compatibility (active GPU driver ingestion, Mesa PanVK/Turnip builds, and upstream build-recipe monitoring moved to [`Era-Nova/oronix-gpu`](https://github.com/Era-Nova/oronix-gpu)).
-- **Upstream C-tool drift guard (`.github/workflows/sync-upstream-tools.yml`)**: compares vendored `pkgs/usb-tools/src/` (`Era-Nova/oronix-usbbridge/cli/`) and `pkgs/wm-niri/` (`Era-Nova/oronix/wm/oronix-wm-niri/`) against the latest stable upstream release daily at `05:00 UTC`; when changed, runs all unit/catalog/`nix flake check` gates and opens/updates a rolling PR on `chore/sync-upstream-tools` (never pushing directly to `master`).
+- **Upstream C-tool drift guard (`.github/workflows/sync-upstream-tools.yml`)**: compares vendored `pkgs/wm-niri/` (`Era-Nova/oronix/wm/oronix-wm-niri/`) against the latest stable upstream release daily at `05:00 UTC`; when changed, runs all unit/catalog/`nix flake check` gates and opens/updates a rolling PR on `chore/sync-upstream-tools` (never pushing directly to `master`).
 
 ```bash
-# Refresh Turnip driver catalog (pure Python 3 stdlib)
-python3 scripts/update_drivers.py
-
-# Check whether drivers/drivers.json or vendored C tools are up to date (CI-friendly)
-python3 scripts/update_drivers.py --check
+# Check whether vendored C tools are up to date (CI-friendly)
 python3 scripts/sync_upstream_tools.py --check
 
 # Run unit tests & JSON <-> Flake cross-validation

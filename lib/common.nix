@@ -229,7 +229,7 @@ let
   renderProfileDesktop =
     desktopCfg:
     if !desktopCfg.enable then
-      "# Oronix desktop defaults disabled via local.nix\n"
+      "# Oronix desktop defaults disabled\n"
     else
       lib.concatStringsSep "\n" (
         builtins.filter (s: s != "") [
@@ -252,7 +252,7 @@ let
   renderProfileXdgInit =
     ud:
     if !ud.enable then
-      "# XDG user-dirs initialization disabled via local.nix\n"
+      "# XDG user-dirs initialization disabled\n"
     else
       let
         createCmd = if ud.createDirs then renderUserDirsCreateCmds ud else "";
@@ -376,15 +376,6 @@ let
       nix-ld-libraries
     ];
 
-  # GC-root Nix offline repackaging hooks inside desktop runtime without nix-support/ buildEnv collisions.
-  mkDesktopBuildToolsPostBuild =
-    pkgs:
-    ''
-      mkdir -p "$out/share/oronix-build-tools"
-      ln -sfn ${pkgs.autoPatchelfHook} "$out/share/oronix-build-tools/auto-patchelf-hook"
-      ln -sfn ${pkgs.stdenvNoCC} "$out/share/oronix-build-tools/stdenv-no-cc"
-    '';
-
   mkDesktopRuntimePackages =
     {
       pkgs,
@@ -423,7 +414,6 @@ let
       tzdata.out
       unzip
       patchelf
-      auto-patchelf
       xdg-utils
       gsettings-desktop-schemas
       hicolor-icon-theme
@@ -450,6 +440,5 @@ in
     mkOpenglDriver
     mkCliRuntimePackages
     mkDesktopRuntimePackages
-    mkDesktopBuildToolsPostBuild
     ;
 }
